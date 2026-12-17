@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>산타의 마니또</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #143628;
+      color: #1c1b18;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #fdf8ee;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 상단 크리스마스 HUD */
+    #hud {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+    .hud-chip {
+      background: rgba(253, 248, 238, 0.94);
+      border: 2.2px solid #242320;
+      border-radius: 14px;
+      padding: 5px 11px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1c1b18;
+      box-shadow: 2px 2px 0 #242320;
+    }
+    .hud-btn {
+      background: #fee2e2;
+      border: 2.2px solid #242320;
+      border-radius: 14px;
+      padding: 5px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #991b1b;
+      box-shadow: 2px 2px 0 #242320;
+      cursor: pointer;
+    }
+    .hud-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    /* 양쪽 삼각형 터치 버튼 */
+    .tri-pad {
+      position: fixed;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      width: 118px;
+      height: 104px;
+      background: rgba(253, 248, 238, 0.56);
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 14;
+      padding: 0;
+    }
+    #btn-left {
+      left: max(14px, env(safe-area-inset-left));
+    }
+    #btn-right {
+      right: max(14px, env(safe-area-inset-right));
+    }
+    .tri-pad svg {
+      width: 84px;
+      height: 78px;
+      overflow: visible;
+      transition: transform 0.06s ease;
+    }
+    .tri-pad.active svg {
+      transform: scale(0.92);
+    }
+    #btn-left .tri-shape {
+      fill: rgba(220, 38, 38, 0.14);
+      stroke: #991b1b;
+    }
+    #btn-left.active .tri-shape {
+      fill: rgba(220, 38, 38, 0.34);
+    }
+    #btn-right .tri-shape {
+      fill: rgba(22, 163, 74, 0.14);
+      stroke: #166534;
+    }
+    #btn-right.active .tri-shape {
+      fill: rgba(22, 163, 74, 0.34);
+    }
+
+    #rotate-hint {
+      display: none;
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 54, 40, 0.92);
+      color: #fef3c7;
+      border: 1.5px solid #fbbf24;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 20;
+      white-space: nowrap;
+    }
+    @media (orientation: portrait) {
+      #rotate-hint {
+        display: block;
+      }
+    }
+
+    /* 모달 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 35, 26, 0.58);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+    .card {
+      width: 100%;
+      max-width: 455px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #fdf8ee;
+      color: #1c1b18;
+      border: 3px solid #242320;
+      border-radius: 22px;
+      padding: 18px 20px;
+      box-shadow: 5px 5px 0 #242320;
+      text-align: center;
+    }
+    .card h1, .card h2 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      color: #b91c1c;
+    }
+    .rule-box {
+      text-align: left;
+      background: #f0fdf4;
+      border: 2px solid #166534;
+      border-radius: 14px;
+      padding: 10px 13px;
+      margin: 10px 0 14px;
+      font-size: 12.5px;
+      line-height: 1.52;
+    }
+    .btn-main {
+      width: 100%;
+      padding: 12px;
+      border: 2.5px solid #242320;
+      border-radius: 14px;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      box-shadow: 3px 3px 0 #242320;
+      cursor: pointer;
+    }
+    .btn-main:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #242320;
+    }
+    .btn-gold {
+      width: 100%;
+      padding: 12px;
+      border: 2.5px solid #242320;
+      border-radius: 14px;
+      background: #fbbf24;
+      color: #1c1b18;
+      font-size: 15px;
+      font-weight: 900;
+      box-shadow: 3px 3px 0 #242320;
+      cursor: pointer;
+    }
+    .btn-sub {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px;
+      border: 2px solid #242320;
+      border-radius: 14px;
+      background: #fff;
+      color: #1c1b18;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .hall-card {
+      background: #fefce8;
+      border: 2.2px solid #ca8a04;
+      border-radius: 14px;
+      padding: 12px;
+      margin: 10px 0 14px;
+    }
+    .hall-big {
+      font-size: 22px;
+      font-weight: 900;
+      color: #15803d;
+      margin: 4px 0;
+    }
+    .name-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 2px solid #242320;
+      border-radius: 10px;
+      background: #fff;
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .locked-note {
+      font-size: 12.5px;
+      color: #991b1b;
+      background: #fef2f2;
+      border: 1.5px dashed #dc2626;
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="canvas"></canvas>
+
+    <div id="hud">
+      <div class="hud-left">
+        <span id="hud-lives" class="hud-chip">❤️❤️❤️</span>
+        <span id="hud-score" class="hud-chip">0 / 30</span>
+        <span id="hud-time" class="hud-chip">0.0s</span>
+        <span id="hud-phase" class="hud-chip">🌅 새벽</span>
+        <span id="hud-shield" class="hud-chip" style="display:none;">🛡️ 방패</span>
+      </div>
+      <div class="hud-right">
+        <button id="hall-top-btn" class="hud-btn" type="button">🎄 명예의 전당</button>
+      </div>
+    </div>
+
+    <div id="rotate-hint">🎄 폰을 가로로 돌리면 크리스마스 맵이 넓어져요!</div>
+
+    <button id="btn-left" class="tri-pad" type="button" aria-label="왼쪽 삼각형">
+      <svg viewBox="0 0 90 80">
+        <polygon class="tri-shape" points="76,10 14,40 76,70" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <button id="btn-right" class="tri-pad" type="button" aria-label="오른쪽 삼각형">
+      <svg viewBox="0 0 90 80">
+        <polygon class="tri-shape" points="14,10 76,40 14,70" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- 시작 모달 -->
+  <div id="start-modal" class="overlay">
+    <div class="card">
+      <h1>🎅 산타의 마니또</h1>
+      <div style="font-size:13px;color:#166534;font-weight:800;">30점 달성 시 클리어 · 최단 기록 1등 명예의 전당!</div>
+      <div class="rule-box">
+        • <b>시간대 변화:</b> 0~9점 <b>새벽</b> · 10~19점 <b>아침</b> · 20~30점 <b>밤</b><br/>
+        • <b>폭탄 / 선물 / 상자:</b> ◀ 버리기(-1목숨 주의) · ▶ 챙겨서 산타 가방에 넣기(+1점) · 동시 점프(-1점 주의)<br/>
+        • <b>방패(20~30점 1회):</b> ▶로 획득, 상자 충돌 1회 방어!<br/>
+        • <b>⚡ 황금 아이템(초고속!):</b><br/>
+          &nbsp;&nbsp;- <b>황금 선물:</b> ▶로 챙겨 산타 가방에 넣으면 <b>+2점</b><br/>
+          &nbsp;&nbsp;- <b>황금 상자:</b> 점프 회피 <b>+2점</b> / 점프 외 버튼·충돌 시 <b>-2점</b><br/>
+          &nbsp;&nbsp;- <b>황금 폭탄:</b> ◀로 처리 시 <b>+2점</b> / 미처리·회피 시 <b>-2점</b>
+      </div>
+      <button id="start-btn" class="btn-main" type="button">게임 시작</button>
+      <button id="hall-start-btn" class="btn-sub" type="button">🏆 명예의 전당 보기</button>
+    </div>
+  </div>
+
+  <!-- 종료 / 승리 모달 -->
+  <div id="end-modal" class="overlay hidden">
+    <div class="card">
+      <h2 id="end-title">결과</h2>
+      <p id="end-desc" style="margin:6px 0 10px;font-size:13.5px;font-weight:700;"></p>
+
+      <div id="new-champ-box" class="hall-card hidden">
+        <div style="font-size:13px;font-weight:900;color:#b45309;">🌟 30점 클리어 & 새로운 1등 기록!</div>
+        <div id="new-champ-time" class="hall-big"></div>
+        <input id="champ-input" class="name-input" type="text" maxlength="12" placeholder="명예의 전당 이름 입력" />
+        <button id="save-champ-btn" class="btn-gold" type="button">명예의 전당 등록</button>
+      </div>
+
+      <div id="fail-lock-note" class="locked-note hidden">
+        30점을 달성해 게임을 클리어해야 명예의 전당에 등록할 수 있습니다.
+      </div>
+
+      <button id="restart-btn" class="btn-main" type="button">다시 하기</button>
+      <button id="hall-end-btn" class="btn-sub" type="button">🏆 명예의 전당 보기</button>
+    </div>
+  </div>
+
+  <!-- 명예의 전당 모달 -->
+  <div id="hall-modal" class="overlay hidden">
+    <div class="card">
+      <h2>🏆 명예의 전당</h2>
+      <div style="font-size:12.5px;color:#4b5563;">30점 클리어 최단 시간 기록(1등 자리 1명 유지)</div>
+      <div class="hall-card">
+        <div style="font-size:12.5px;font-weight:800;color:#b91c1c;">현재 1등 전당</div>
+        <div id="hall-holder" style="font-size:18px;font-weight:900;margin-top:4px;">기록 없음</div>
+        <div id="hall-time" class="hall-big">--.--초</div>
+      </div>
+      <button id="close-hall-btn" class="btn-main" type="button">닫기</button>
+    </div>
+  </div>
+
+  <script>
+    const TARGET_SCORE = 30;
+    const HALL_KEY = "santa_manitto_xmas_30_hall_v1";
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudLives = document.getElementById("hud-lives");
+    const hudScore = document.getElementById("hud-score");
+    const hudTime = document.getElementById("hud-time");
+    const hudPhase = document.getElementById("hud-phase");
+    const hudShield = document.getElementById("hud-shield");
+
+    const btnLeft = document.getElementById("btn-left");
+    const btnRight = document.getElementById("btn-right");
+
+    const startModal = document.getElementById("start-modal");
+    const endModal = document.getElementById("end-modal");
+    const hallModal = document.getElementById("hall-modal");
+
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let groundY = Math.round(viewH * 0.72);
+
+    const snowFlakes = Array.from({ length: 24 }, (_, i) => ({
+      xRatio: (i * 0.067) % 1,
+      yRatio: (i * 0.113) % 0.62,
+      speedY: 0.08 + (i % 4) * 0.025,
+      kind: i % 3,
+      color: i % 3 === 0 ? "#dc2626" : i % 3 === 1 ? "#16a34a" : "#eab308"
+    }));
+
+    let state = {
+      running: false,
+      cleared: false,
+      lives: 3,
+      score: 0,
+      elapsed: 0,
+      lastTs: 0,
+      spawnTimer: 0.5,
+      shieldCount: 0,
+      shieldSpawnedInNight: false,
+      bagPulse: 0,
+      items: [],
+      popups: [],
+      leftDown: false,
+      rightDown: false,
+      jumpedOnChord: false,
+      player: {
+        x: Math.round(viewW * 0.2),
+        y: groundY,
+        vy: 0,
+        jumping: false,
+        flash: 0
+      }
+    };
+
+    function getSantaSleighPos() {
+      const x = Math.min(viewW - 118, Math.max(state.player.x + 195, viewW * 0.73));
+      const y = groundY;
+      const bagX = x - 24;
+      const bagY = y - 24;
+      return { x, y, bagX, bagY };
+    }
+
+    function getRudolphPos(sleigh) {
+      const x = Math.min(viewW - 44, sleigh.x + 68);
+      const y = groundY;
+      return { x, y };
+    }
+
+    function getTimePhase() {
+      if (state.score < 10) return "dawn";    // 0~9 새벽
+      if (state.score < 20) return "morning"; // 10~19 아침
+      return "night";                         // 20~30 밤
+    }
+
+    function getPhaseLabel(phase) {
+      if (phase === "dawn") return "🌅 새벽";
+      if (phase === "morning") return "☀️ 아침";
+      return "🌙 밤";
+    }
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.round(viewW * dpr);
+      canvas.height = Math.round(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const prevGround = groundY;
+      groundY = Math.round(viewH * 0.72);
+      state.player.x = Math.round(Math.max(75, Math.min(viewW * 0.2, 180)));
+      if (!state.player.jumping) {
+        state.player.y = groundY;
+      } else {
+        state.player.y += (groundY - prevGround);
+      }
+      for (const it of state.items) {
+        if (!it.resolved || (it.action !== "discarded" && it.action !== "to_bag")) {
+          it.y = groundY - 12;
+        }
+      }
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function loadHall() {
+      try {
+        const raw = localStorage.getItem(HALL_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveHall(data) {
+      try {
+        localStorage.setItem(HALL_KEY, JSON.stringify(data));
+      } catch {}
+    }
+
+    function openHall() {
+      const rec = loadHall();
+      const holder = document.getElementById("hall-holder");
+      const timeTxt = document.getElementById("hall-time");
+      if (!rec) {
+        holder.textContent = "아직 30점 클리어 1등이 없어요";
+        timeTxt.textContent = "--.--초";
+      } else {
+        holder.textContent = `🎅 ${rec.name}`;
+        timeTxt.textContent = `${rec.time.toFixed(2)}초`;
+      }
+      hallModal.classList.remove("hidden");
+    }
+
+    function addPopup(text, x, y, color = "#1c1b18") {
+      state.popups.push({ text, x, y, color, life: 0.82 });
+    }
+
+    function syncHud() {
+      const phase = getTimePhase();
+      hudLives.textContent = "❤️".repeat(Math.max(0, state.lives)) || "💔";
+      hudScore.textContent = `${state.score} / ${TARGET_SCORE}`;
+      hudTime.textContent = `${state.elapsed.toFixed(1)}s`;
+      hudPhase.textContent = getPhaseLabel(phase);
+      if (state.shieldCount > 0) {
+        hudShield.style.display = "inline-block";
+        hudShield.textContent = `🛡️ 방패 x${state.shieldCount}`;
+      } else {
+        hudShield.style.display = "none";
+      }
+    }
+
+    function getBaseSpeed() {
+      return (viewW * 0.35) + state.score * 13;
+    }
+
+    function getItemSpeed(it) {
+      const base = getBaseSpeed();
+      return it.isGold ? base * 1.62 : base;
+    }
+
+    function startJump() {
+      const p = state.player;
+      if (!p.jumping) {
+        p.jumping = true;
+        p.vy = -Math.max(540, viewH * 1.15);
+      }
+    }
+
+    function findFrontItem() {
+      const p = state.player;
+      const list = state.items.filter(
+        it => !it.resolved && it.x > p.x - 18 && it.x < p.x + Math.max(210, viewW * 0.32)
+      );
+      list.sort((a, b) => a.x - b.x);
+      return list[0] || null;
+    }
+
+    function penalizeGoldenBoxIfNeeded(pressedAction) {
+      const p = state.player;
+      for (const it of state.items) {
+        if (!it.resolved && it.type === "gold_box") {
+          const dist = it.x - p.x;
+          if (dist > -22 && dist < Math.max(190, viewW * 0.26)) {
+            if (pressedAction !== "jump") {
+              it.resolved = true;
+              it.action = "wrong_input";
+              addScore(-2);
+              p.flash = 0.28;
+              addPopup("황금상자 오조작 -2점!", p.x, p.y - 74, "#dc2626");
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function onLeftPress() {
+      if (!state.running) return;
+      state.leftDown = true;
+      btnLeft.classList.add("active");
+
+      if (state.rightDown && !state.jumpedOnChord) {
+        state.jumpedOnChord = true;
+        startJump();
+        return;
+      }
+
+      if (penalizeGoldenBoxIfNeeded("left")) return;
+
+      const target = findFrontItem();
+      if (target && target.type === "bomb") {
+        target.resolved = true;
+        target.action = "discarded";
+        addPopup("폭탄 버림!", target.x, target.y - 28, "#b91c1c");
+      } else if (target && target.type === "gold_bomb") {
+        target.resolved = true;
+        target.action = "discarded";
+        addScore(2);
+        addPopup("+2 황금폭탄 처리!", target.x, target.y - 30, "#d97706");
+      }
+    }
+
+    function onRightPress() {
+      if (!state.running) return;
+      state.rightDown = true;
+      btnRight.classList.add("active");
+
+      if (state.leftDown && !state.jumpedOnChord) {
+        state.jumpedOnChord = true;
+        startJump();
+        return;
+      }
+
+      if (penalizeGoldenBoxIfNeeded("right")) return;
+
+      const target = findFrontItem();
+      if (target && target.type === "gift") {
+        target.resolved = true;
+        target.action = "to_bag";
+        target.startX = target.x;
+        target.startY = target.y;
+        target.arcT = 0;
+        addScore(1);
+        addPopup("+1 산타 가방으로!", target.x, target.y - 28, "#15803d");
+      } else if (target && target.type === "gold_gift") {
+        target.resolved = true;
+        target.action = "to_bag";
+        target.startX = target.x;
+        target.startY = target.y;
+        target.arcT = 0;
+        addScore(2);
+        addPopup("+2 황금선물 가방행!", target.x, target.y - 30, "#ca8a04");
+      } else if (target && target.type === "shield") {
+        target.resolved = true;
+        target.action = "collected";
+        state.shieldCount += 1;
+        syncHud();
+        addPopup("🛡️ 방패 획득!", target.x, target.y - 30, "#0284c7");
+      }
+    }
+
+    function onLeftRelease() {
+      state.leftDown = false;
+      btnLeft.classList.remove("active");
+      if (!state.leftDown && !state.rightDown) state.jumpedOnChord = false;
+    }
+
+    function onRightRelease() {
+      state.rightDown = false;
+      btnRight.classList.remove("active");
+      if (!state.leftDown && !state.rightDown) state.jumpedOnChord = false;
+    }
+
+    btnLeft.addEventListener("pointerdown", e => { e.preventDefault(); onLeftPress(); });
+    btnLeft.addEventListener("pointerup", e => { e.preventDefault(); onLeftRelease(); });
+    btnLeft.addEventListener("pointercancel", onLeftRelease);
+    btnLeft.addEventListener("pointerleave", onLeftRelease);
+
+    btnRight.addEventListener("pointerdown", e => { e.preventDefault(); onRightPress(); });
+    btnRight.addEventListener("pointerup", e => { e.preventDefault(); onRightRelease(); });
+    btnRight.addEventListener("pointercancel", onRightRelease);
+    btnRight.addEventListener("pointerleave", onRightRelease);
+
+    window.addEventListener("keydown", e => {
+      if (e.repeat) return;
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") onLeftPress();
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") onRightPress();
+    });
+    window.addEventListener("keyup", e => {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") onLeftRelease();
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") onRightRelease();
+    });
+
+    function addScore(delta) {
+      state.score = Math.max(0, state.score + delta);
+      syncHud();
+      if (state.score >= TARGET_SCORE) {
+        endGame(true);
+      }
+    }
+
+    function damageLife(msg) {
+      state.lives -= 1;
+      state.player.flash = 0.3;
+      syncHud();
+      addPopup(msg, state.player.x, state.player.y - 78, "#dc2626");
+      if (state.lives <= 0) {
+        endGame(false);
+      }
+    }
+
+    function handleBoxImpact(isGoldBox) {
+      const p = state.player;
+      if (state.shieldCount > 0) {
+        state.shieldCount -= 1;
+        p.flash = 0.22;
+        syncHud();
+        addPopup("🛡️ 방패가 막았어요!", p.x, p.y - 74, "#0284c7");
+        return;
+      }
+      if (isGoldBox) {
+        addScore(-2);
+        p.flash = 0.28;
+        addPopup("황금상자 충돌 -2점!", p.x, p.y - 72, "#dc2626");
+      } else {
+        addScore(-1);
+        p.flash = 0.25;
+        addPopup("상자 -1점!", p.x, p.y - 68, "#b45309");
+      }
+    }
+
+    function spawnItem() {
+      let type;
+
+      if (state.score >= 20 && state.score <= 30 && !state.shieldSpawnedInNight) {
+        state.shieldSpawnedInNight = true;
+        type = "shield";
+      } else {
+        const r = Math.random();
+        if (r < 0.18) {
+          const goldPool = ["gold_gift", "gold_box", "gold_bomb"];
+          type = goldPool[Math.floor(Math.random() * goldPool.length)];
+        } else {
+          const normalPool = ["bomb", "box", "gift"];
+          type = normalPool[Math.floor(Math.random() * normalPool.length)];
+        }
+      }
+
+      const isGold = type.startsWith("gold_");
+      const { bagX, bagY } = getSantaSleighPos();
+
+      state.items.push({
+        type,
+        isGold,
+        x: bagX - 8,
+        y: bagY - 4,
+        vy: -130 - Math.random() * 60,
+        landed: false,
+        resolved: false,
+        action: null,
+        arcT: 0,
+        startX: 0,
+        startY: 0
+      });
+    }
+
+    function update(dt) {
+      state.elapsed += dt;
+      hudTime.textContent = `${state.elapsed.toFixed(1)}s`;
+      hudPhase.textContent = getPhaseLabel(getTimePhase());
+
+      if (state.bagPulse > 0) {
+        state.bagPulse = Math.max(0, state.bagPulse - dt * 3.5);
+      }
+
+      for (const sf of snowFlakes) {
+        sf.yRatio += sf.speedY * dt;
+        if (sf.yRatio > 0.65) sf.yRatio = 0.06;
+      }
+
+      const p = state.player;
+      if (p.jumping) {
+        p.vy += Math.max(1500, viewH * 3.2) * dt;
+        p.y += p.vy * dt;
+        if (p.y >= groundY) {
+          p.y = groundY;
+          p.vy = 0;
+          p.jumping = false;
+        }
+      }
+      if (p.flash > 0) p.flash = Math.max(0, p.flash - dt);
+
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnItem();
+        const interval = Math.max(0.54, 1.26 - state.score * 0.02);
+        state.spawnTimer = interval * (0.85 + Math.random() * 0.35);
+      }
+
+      const { bagX, bagY } = getSantaSleighPos();
+
+      for (let i = state.items.length - 1; i >= 0; i--) {
+        const it = state.items[i];
+        const speed = getItemSpeed(it);
+
+        if (it.action === "to_bag") {
+          it.arcT = Math.min(1, it.arcT + dt * 3.8);
+          const t = it.arcT;
+          it.x = it.startX + (bagX - it.startX) * t;
+          const linearY = it.startY + (bagY - it.startY) * t;
+          const arch = Math.sin(t * Math.PI) * -95;
+          it.y = linearY + arch;
+          if (t >= 1) {
+            state.bagPulse = 1;
+            state.items.splice(i, 1);
+          }
+          continue;
+        }
+
+        if (!it.resolved) {
+          it.x -= speed * dt;
+
+          if (!it.landed) {
+            it.vy += 920 * dt;
+            it.y += it.vy * dt;
+            if (it.y >= groundY - 12) {
+              it.y = groundY - 12;
+              it.vy = 0;
+              it.landed = true;
+            }
+          } else {
+            it.y = groundY - 12;
+          }
+
+          if (it.type === "bomb" && it.x < p.x - 14) {
+            it.resolved = true;
+            damageLife("폭탄 -1목숨!");
+          }
+
+          if (it.type === "gold_bomb" && it.x < p.x - 14) {
+            it.resolved = true;
+            it.action = "missed";
+            addScore(-2);
+            addPopup("황금폭탄 미처리 -2점!", p.x, p.y - 72, "#dc2626");
+          }
+
+          if ((it.type === "box" || it.type === "gold_box") && Math.abs(it.x - p.x) < 28) {
+            const isGoldBox = it.type === "gold_box";
+            if (p.y < it.y - 22) {
+              it.resolved = true;
+              it.action = "jumped";
+              if (isGoldBox) {
+                addScore(2);
+                addPopup("+2 황금상자 점프!", p.x, p.y - 70, "#ca8a04");
+              } else {
+                addPopup("점프 성공!", p.x, p.y - 68, "#15803d");
+              }
+            } else {
+              it.resolved = true;
+              it.action = "hit";
+              handleBoxImpact(isGoldBox);
+            }
+          }
+
+          if ((it.type === "gift" || it.type === "gold_gift" || it.type === "shield") && it.x < p.x - 36) {
+            it.resolved = true;
+          }
+        } else if (it.action === "discarded") {
+          it.x -= speed * 0.55 * dt;
+          it.y -= 280 * dt;
+        } else {
+          it.x -= speed * dt;
+        }
+
+        if (it.x < -80 || it.y < -80) {
+          state.items.splice(i, 1);
+        }
+      }
+
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pop = state.popups[i];
+        pop.y -= 36 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) state.popups.splice(i, 1);
+      }
+    }
+
+    function drawXmasSky(phase) {
+      ctx.save();
+      ctx.strokeStyle = phase === "night" ? "#f8fafc" : "#242320";
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (phase === "dawn") {
+        ctx.fillStyle = "#fb923c";
+        ctx.beginPath();
+        ctx.arc(viewW * 0.84, groundY + 12, 34, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+      } else if (phase === "morning") {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(viewW * 0.86, Math.max(76, viewH * 0.16), 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(viewW * 0.86, Math.max(76, viewH * 0.16), 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      const c1x = viewW * 0.24;
+      const c1y = Math.max(76, viewH * 0.2);
+      ctx.fillStyle = phase === "night" ? "#334155" : "#dcfce7";
+      ctx.beginPath();
+      ctx.arc(c1x - 24, c1y + 6, 18, Math.PI * 0.65, Math.PI * 1.75);
+      ctx.arc(c1x + 4, c1y - 8, 22, Math.PI * 1.05, Math.PI * 0.15);
+      ctx.arc(c1x + 28, c1y + 6, 16, Math.PI * 1.4, Math.PI * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      const c2x = viewW * 0.58;
+      const c2y = Math.max(82, viewH * 0.22);
+      ctx.fillStyle = phase === "night" ? "#475569" : "#fee2e2";
+      ctx.beginPath();
+      ctx.arc(c2x - 22, c2y + 4, 17, Math.PI * 0.7, Math.PI * 1.8);
+      ctx.arc(c2x + 16, c2y + 2, 20, Math.PI * 1.2, Math.PI * 0.45);
+      ctx.quadraticCurveTo(c2x, c2y + 22, c2x - 22, c2y + 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.lineWidth = 2.5;
+      for (const sf of snowFlakes) {
+        const px = sf.xRatio * viewW;
+        const py = sf.yRatio * viewH;
+        ctx.strokeStyle = phase === "night" && sf.kind === 1 ? "#fef08a" : sf.color;
+        if (sf.kind === 0) {
+          ctx.beginPath();
+          ctx.moveTo(px - 8, py); ctx.lineTo(px + 8, py);
+          ctx.moveTo(px, py - 8); ctx.lineTo(px, py + 8);
+          ctx.moveTo(px - 6, py - 6); ctx.lineTo(px + 6, py + 6);
+          ctx.stroke();
+        } else if (sf.kind === 1) {
+          ctx.beginPath();
+          ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, 6, 0.2, Math.PI * 1.25);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // 낙서(2843_2.jpg) 스타일 동글동글 주인공 캐릭터 (왼쪽)
+    function drawDoodleHero(x, y, phase) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (state.shieldCount > 0) {
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -24, 34, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (state.player.flash > 0) {
+        ctx.fillStyle = "rgba(220, 38, 38, 0.25)";
+        ctx.beginPath();
+        ctx.arc(0, -24, 32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const bounce = state.player.jumping ? -4 : Math.abs(Math.sin(state.elapsed * 12)) * 3;
+      ctx.translate(0, -bounce);
+
+      const strokeCol = phase === "night" ? "#f8fafc" : "#1c1b18";
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3.6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      ctx.fillStyle = phase === "night" ? "#334155" : "#fffdf7";
+      ctx.beginPath();
+      ctx.moveTo(-10, -28);
+      ctx.quadraticCurveTo(-24, -22, -23, -13);
+      ctx.quadraticCurveTo(-21, -7, -11, -13);
+      ctx.lineTo(-10, 4);
+      ctx.quadraticCurveTo(-11, 12, -5, 12);
+      ctx.quadraticCurveTo(-1, 12, -1, 4);
+      ctx.lineTo(2, 4);
+      ctx.quadraticCurveTo(2, 12, 8, 12);
+      ctx.quadraticCurveTo(13, 12, 11, 2);
+      ctx.lineTo(11, -13);
+      ctx.quadraticCurveTo(22, -7, 24, -14);
+      ctx.quadraticCurveTo(25, -23, 10, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = phase === "night" ? "#475569" : "#fffdf7";
+      ctx.beginPath();
+      ctx.ellipse(-1, -41, 13.5, 11.5, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath();
+      ctx.arc(4, -41, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // 낙서 스타일로 맞춘 산타 + 썰매 + 선물 가방
+    function drawSantaWithSleigh(x, y, phase) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      const bob = Math.abs(Math.sin(state.elapsed * 12)) * 2.5;
+      ctx.translate(0, -bob);
+
+      const strokeCol = phase === "night" ? "#f8fafc" : "#1c1b18";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // 낙서 느낌의 썰매 스키
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-46, 11);
+      ctx.lineTo(22, 11);
+      ctx.quadraticCurveTo(32, 11, 34, 3);
+      ctx.stroke();
+
+      // 낙서 느낌의 빨간 썰매 몸체
+      ctx.fillStyle = "#ef4444";
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(-40, -4);
+      ctx.quadraticCurveTo(-8, -6, 20, -4);
+      ctx.quadraticCurveTo(23, 6, 15, 8);
+      ctx.lineTo(-35, 8);
+      ctx.quadraticCurveTo(-42, 6, -40, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 썰매 뒤쪽 산타 선물 가방 (낙서 스타일)
+      const pulseScale = 1 + state.bagPulse * 0.24;
+      ctx.save();
+      ctx.translate(-24, -24);
+      ctx.scale(pulseScale, pulseScale);
+      ctx.fillStyle = "#facc15";
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(-11, 16);
+      ctx.quadraticCurveTo(-15, -3, 0, -10);
+      ctx.quadraticCurveTo(15, -3, 11, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 낙서 스타일 산타 몸통/팔/다리 (동글동글 실루엣 + 빨간 모자)
+      ctx.fillStyle = "#ef4444";
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-5, -26);
+      ctx.quadraticCurveTo(-17, -21, -16, -13);
+      ctx.quadraticCurveTo(-14, -8, -5, -13);
+      ctx.lineTo(-5, 5);
+      ctx.quadraticCurveTo(-6, 12, 0, 12);
+      ctx.quadraticCurveTo(3, 12, 3, 5);
+      ctx.lineTo(6, 5);
+      ctx.quadraticCurveTo(6, 12, 11, 12);
+      ctx.quadraticCurveTo(15, 12, 13, 3);
+      ctx.lineTo(13, -13);
+      ctx.quadraticCurveTo(24, -9, 25, -15);
+      ctx.quadraticCurveTo(26, -22, 12, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 낙서 스타일 산타 머리
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.ellipse(4, -38, 12.5, 10.5, -0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 낙서 스타일 산타 모자 + 방울
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.moveTo(-7, -45);
+      ctx.quadraticCurveTo(3, -64, 15, -45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(6, -59, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 눈
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath();
+      ctx.arc(9, -38, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // 낙서 스타일로 맞춘 루돌프 (썰매 앞쪽에서 끄는 동료)
+    function drawDoodleRudolph(x, y, phase) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      const bounce = Math.abs(Math.sin(state.elapsed * 13)) * 3;
+      ctx.translate(0, -bounce);
+
+      const strokeCol = phase === "night" ? "#f8fafc" : "#1c1b18";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // 썰매로 이어지는 고삐 선
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-42, -2);
+      ctx.lineTo(-14, -14);
+      ctx.stroke();
+
+      // 동글동글 낙서 스타일 갈색 몸통 & 다리
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(-2, -14, 15, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const step = Math.sin(state.elapsed * 15) * 6;
+      ctx.beginPath();
+      ctx.moveTo(-10, -5);
+      ctx.quadraticCurveTo(-13, 12, -8 + step, 12);
+      ctx.moveTo(7, -5);
+      ctx.quadraticCurveTo(10, 12, 10 - step, 12);
+      ctx.stroke();
+
+      // 동글동글 루돌프 머리
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.ellipse(13, -27, 11.5, 10, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 낙서 느낌 나뭇가지 뿔
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(10, -36);
+      ctx.lineTo(7, -46);
+      ctx.moveTo(8, -42);
+      ctx.lineTo(3, -45);
+      ctx.moveTo(16, -36);
+      ctx.lineTo(19, -46);
+      ctx.stroke();
+
+      // 눈
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath();
+      ctx.arc(15, -28, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 빨간 코
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(25, -26, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawColorItem(it) {
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      if (it.action === "to_bag") {
+        const s = 1 - it.arcT * 0.35;
+        ctx.scale(s, s);
+        ctx.rotate(it.arcT * Math.PI * 2);
+      }
+
+      ctx.strokeStyle = "#1f1e1b";
+      ctx.lineWidth = 3.3;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (it.isGold) {
+        ctx.save();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -1, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(22, -4); ctx.lineTo(34, -4);
+        ctx.moveTo(20, 4); ctx.lineTo(30, 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (it.type === "gift" || it.type === "gold_gift") {
+        ctx.fillStyle = it.isGold ? "#fbbf24" : "#ef4444";
+        ctx.fillRect(-16, -14, 32, 26);
+        ctx.strokeRect(-16, -14, 32, 26);
+        ctx.strokeStyle = it.isGold ? "#ffffff" : "#facc15";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -14); ctx.lineTo(0, 12);
+        ctx.moveTo(-16, -1); ctx.lineTo(16, -1);
+        ctx.moveTo(0, -14);
+        ctx.quadraticCurveTo(-12, -26, -15, -15);
+        ctx.quadraticCurveTo(-8, -12, 0, -14);
+        ctx.quadraticCurveTo(10, -26, 14, -15);
+        ctx.quadraticCurveTo(7, -12, 0, -14);
+        ctx.stroke();
+      } else if (it.type === "bomb" || it.type === "gold_bomb") {
+        ctx.fillStyle = it.isGold ? "#f59e0b" : "#334155";
+        ctx.beginPath();
+        ctx.arc(0, 2, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(6, -12);
+        ctx.quadraticCurveTo(14, -24, 21, -20);
+        ctx.stroke();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(21, -20, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (it.type === "box" || it.type === "gold_box") {
+        ctx.fillStyle = it.isGold ? "#fde047" : "#d97706";
+        ctx.fillRect(-15, -14, 30, 26);
+        ctx.strokeRect(-15, -14, 30, 26);
+        ctx.beginPath();
+        ctx.moveTo(-15, -14); ctx.lineTo(15, 12);
+        ctx.moveTo(15, -14); ctx.lineTo(-15, 12);
+        ctx.stroke();
+      } else if (it.type === "shield") {
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.quadraticCurveTo(16, -14, 15, 0);
+        ctx.quadraticCurveTo(13, 12, 0, 16);
+        ctx.quadraticCurveTo(-13, 12, -15, 0);
+        ctx.quadraticCurveTo(-16, -14, 0, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function draw() {
+      const phase = getTimePhase();
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      if (phase === "dawn") {
+        ctx.fillStyle = "#fde8e1";
+      } else if (phase === "morning") {
+        ctx.fillStyle = "#fdf8ee";
+      } else {
+        ctx.fillStyle = "#172554";
+      }
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      drawXmasSky(phase);
+
+      ctx.fillStyle = phase === "night" ? "#1e293b" : "#ecfdf5";
+      ctx.fillRect(0, groundY + 12, viewW, viewH - (groundY + 12));
+
+      ctx.save();
+      ctx.strokeStyle = phase === "night" ? "#4ade80" : "#166534";
+      ctx.lineWidth = 3.8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(12, groundY + 12);
+      ctx.lineTo(viewW - 12, groundY + 12);
+      ctx.stroke();
+      ctx.restore();
+
+      for (const it of state.items) {
+        drawColorItem(it);
+      }
+
+      // 왼쪽 뒤 주인공(나)
+      drawDoodleHero(state.player.x, state.player.y, phase);
+
+      // 오른쪽 썰매 끄는 산타 + 앞쪽 루돌프
+      const sleigh = getSantaSleighPos();
+      const rudolph = getRudolphPos(sleigh);
+      drawSantaWithSleigh(sleigh.x, sleigh.y, phase);
+      drawDoodleRudolph(rudolph.x, rudolph.y, phase);
+
+      for (const pop of state.popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, pop.life * 1.35);
+        ctx.font = "900 15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = phase === "night" && pop.color === "#1c1b18" ? "#ffffff" : pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+    }
+
+    function loop(ts) {
+      if (!state.running) return;
+      if (!state.lastTs) state.lastTs = ts;
+      const dt = Math.min(0.05, (ts - state.lastTs) / 1000);
+      state.lastTs = ts;
+
+      update(dt);
+      draw();
+
+      if (state.running) {
+        requestAnimationFrame(loop);
+      }
+    }
+
+    function resetAndRun() {
+      resizeCanvas();
+      state.running = true;
+      state.cleared = false;
+      state.lives = 3;
+      state.score = 0;
+      state.elapsed = 0;
+      state.lastTs = 0;
+      state.spawnTimer = 0.45;
+      state.shieldCount = 0;
+      state.shieldSpawnedInNight = false;
+      state.bagPulse = 0;
+      state.items = [];
+      state.popups = [];
+      state.leftDown = false;
+      state.rightDown = false;
+      state.jumpedOnChord = false;
+      state.player.y = groundY;
+      state.player.vy = 0;
+      state.player.jumping = false;
+      state.player.flash = 0;
+      btnLeft.classList.remove("active");
+      btnRight.classList.remove("active");
+      syncHud();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function endGame(win) {
+      state.running = false;
+      state.cleared = win;
+      endModal.classList.remove("hidden");
+
+      const title = document.getElementById("end-title");
+      const desc = document.getElementById("end-desc");
+      const champBox = document.getElementById("new-champ-box");
+      const champTime = document.getElementById("new-champ-time");
+      const failNote = document.getElementById("fail-lock-note");
+
+      champBox.classList.add("hidden");
+      failNote.classList.add("hidden");
+
+      if (win) {
+        title.textContent = "🎄 30점 클리어 성공!";
+        desc.textContent = `완주 기록: ${state.elapsed.toFixed(2)}초 · 남은 목숨: ${state.lives}개`;
+        const current = loadHall();
+        if (!current || state.elapsed < current.time) {
+          champBox.classList.remove("hidden");
+          champTime.textContent = `${state.elapsed.toFixed(2)}초`;
+          document.getElementById("champ-input").value = "";
+        }
+      } else {
+        title.textContent = "💥 목숨 소진! 게임 오버";
+        desc.textContent = `점수: ${state.score} / ${TARGET_SCORE} · 경과 시간: ${state.elapsed.toFixed(2)}초`;
+        failNote.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("start-btn").addEventListener("click", () => {
+      startModal.classList.add("hidden");
+      resetAndRun();
+    });
+
+    document.getElementById("restart-btn").addEventListener("click", () => {
+      endModal.classList.add("hidden");
+      resetAndRun();
+    });
+
+    document.getElementById("save-champ-btn").addEventListener("click", () => {
+      if (!state.cleared) return;
+      const val = (document.getElementById("champ-input").value || "").trim() || "익명 산타";
+      saveHall({
+        name: val,
+        time: Number(state.elapsed.toFixed(2))
+      });
+      document.getElementById("new-champ-box").classList.add("hidden");
+      hallModal.classList.remove("hidden");
+      openHall();
+    });
+
+    document.getElementById("hall-top-btn").addEventListener("click", openHall);
+    document.getElementById("hall-start-btn").addEventListener("click", openHall);
+    document.getElementById("hall-end-btn").addEventListener("click", openHall);
+    document.getElementById("close-hall-btn").addEventListener("click", () => {
+      hallModal.classList.add("hidden");
+    });
+
+    draw();
+  </script>
+</body>
+</html>
